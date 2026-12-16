@@ -74,7 +74,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
-        run: >-
-          gh release create "$RELEASE_TAG"
-          .cache/releases/*.zip .cache/releases/*.sha256
-          --verify-tag --generate-notes --title "Better YouTube $RELEASE_TAG"
+        run: |
+          assets=(.cache/releases/*.zip .cache/releases/*.sha256)
+          if gh release view "$RELEASE_TAG" >/dev/null; then
+            # A superseded run must never replace the current tag's downloads.
+            [[ "$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)" == "$GITHUB_SHA" ]] || exit 1
+            gh release upload "$RELEASE_TAG" "${assets[@]}" --clobber
+          else
+            gh release create "$RELEASE_TAG" "${assets[@]}" --verify-tag --generate-notes --title "Better YouTube $RELEASE_TAG"
+          fi

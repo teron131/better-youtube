@@ -35,8 +35,6 @@ const INITIAL_STATE: VideoProcessingState = {
   captionSegments: [],
 };
 
-const LOADING_STATE: VideoProcessingState = { ...INITIAL_STATE, isLoading: true };
-
 function buildFailedResult(error: ApiError): StreamingProcessingResult {
   return { success: false, error };
 }
@@ -51,12 +49,7 @@ type Action =
 function reducer(state: VideoProcessingState, action: Action): VideoProcessingState {
   switch (action.type) {
     case "START":
-      return {
-        ...LOADING_STATE,
-        scrapedTranscript: state.scrapedTranscript,
-        captionState: state.captionState,
-        captionSegments: state.captionSegments,
-      };
+      return { ...state, isLoading: true, error: null };
 
     case "VIDEO_INFO":
       return { ...state, scrapedVideoInfo: action.payload };
@@ -64,7 +57,9 @@ function reducer(state: VideoProcessingState, action: Action): VideoProcessingSt
     case "COMPLETE":
       return {
         ...state,
-        scrapedVideoInfo: action.payload.videoInfo || state.scrapedVideoInfo,
+        scrapedVideoInfo: action.payload.videoInfo?.title
+          ? action.payload.videoInfo
+          : state.scrapedVideoInfo,
         scrapedTranscript: action.payload.transcript || state.scrapedTranscript,
         summaryResult: action.payload,
         isLoading: false,

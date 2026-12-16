@@ -1,91 +1,94 @@
-/** Video workspace top bar: the recommendation filter toggle on the left, conversation and panel actions on the right. */
+/** Keeps video and feed actions available above both the transcript and conversation. */
 
 import { Button } from "@ui/components/ui/button";
-import { ListFilter, RefreshCw, Settings, SquarePen } from "lucide-react";
+import { VideoInfo } from "@ui/components/VideoInfo";
+import { ListFilter, RefreshCw, Settings } from "lucide-react";
+
+import type { VideoInfoResponse } from "@/core/types";
 
 import { SIDEPANEL_ROUTE_HREFS } from "../../lib/routes";
 
 interface WorkspaceHeaderProps {
+  video?: VideoInfoResponse | null;
+  loading: boolean;
+  showCaptions: boolean;
+  onToggleCaptions: () => void;
   recommendationFiltersEnabled: boolean;
   onToggleRecommendationFilters: () => void;
-  /** Unset while there is no idle conversation to discard, which disables New chat. */
-  onNewChat?: () => void;
   isRefreshingVideo: boolean;
   onRefreshVideo: () => void;
 }
 
-// Active toggles carry state through the red icon and tint; labels stay readable foreground text.
-const toggleClassName = (active: boolean) =>
-  `h-9 gap-1.5 px-2 text-[13px] font-medium ${
-    active
-      ? "bg-primary/15 text-foreground hover:bg-primary/25 [&_svg]:text-primary"
-      : "text-muted-foreground hover:text-foreground"
-  }`;
+const action = "size-8 rounded-full";
+const toggleAction = `${action} aria-pressed:bg-primary aria-pressed:text-primary-foreground`;
 
 export function WorkspaceHeader({
+  video,
+  loading,
+  showCaptions,
+  onToggleCaptions,
   recommendationFiltersEnabled,
   onToggleRecommendationFilters,
-  onNewChat,
   isRefreshingVideo,
   onRefreshVideo,
 }: WorkspaceHeaderProps) {
   return (
-    <header className="shrink-0 border-b border-border/60 bg-background">
-      <div className="sidepanel-container">
-        <div className="flex h-14 w-full items-center justify-between gap-1">
-          <div className="flex items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              onClick={onToggleRecommendationFilters}
-              aria-pressed={recommendationFiltersEnabled}
-              className={toggleClassName(recommendationFiltersEnabled)}
-              title="Toggle recommendation filters"
-            >
-              <ListFilter />
-              <span>Filters</span>
-            </Button>
-          </div>
-          <div className="flex shrink-0 items-center border-l border-border/60 pl-1.5">
-            <Button
-              variant="ghost"
-              size="sm"
-              type="button"
-              onClick={onNewChat}
-              disabled={!onNewChat}
-              aria-label="New chat"
-              title="New chat"
-              className="h-9 gap-2 px-2.5 text-[13px] font-medium text-muted-foreground hover:text-foreground"
-            >
-              <SquarePen />
-              <span className="hidden min-[440px]:inline">New chat</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon"
-              type="button"
-              onClick={onRefreshVideo}
-              disabled={isRefreshingVideo}
-              aria-label="Refresh active video"
-              title="Refresh active video"
-              className="h-9 w-9 text-muted-foreground hover:text-foreground"
-            >
-              <RefreshCw className={isRefreshingVideo ? "animate-spin" : undefined} />
-            </Button>
-            <Button
-              asChild
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 text-muted-foreground hover:text-foreground"
-            >
-              <a aria-label="Open settings" title="Settings" href={SIDEPANEL_ROUTE_HREFS.settings}>
-                <Settings />
-              </a>
-            </Button>
-          </div>
-        </div>
-      </div>
-    </header>
+    <VideoInfo
+      video={video}
+      loading={loading}
+      captionToggle={
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onToggleCaptions}
+          aria-pressed={showCaptions}
+          aria-label="Show captions on video"
+          title={showCaptions ? "Hide captions on video" : "Show captions on video"}
+          className={`${toggleAction} mr-1 [&_svg]:size-5`}
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+          >
+            <rect x="1" y="2.5" width="18" height="15" rx="2" />
+            <path
+              d="M8.5 8.1a2.5 2.5 0 1 0 0 3.8m6.3-3.8a2.5 2.5 0 1 0 0 3.8"
+              strokeLinecap="round"
+            />
+          </svg>
+        </Button>
+      }
+    >
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onToggleRecommendationFilters}
+        aria-pressed={recommendationFiltersEnabled}
+        aria-label="Filters"
+        title="Toggle recommendation filters"
+        className={toggleAction}
+      >
+        <ListFilter />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onRefreshVideo}
+        disabled={isRefreshingVideo}
+        aria-label="Refresh active video"
+        title="Refresh active video"
+        className={action}
+      >
+        <RefreshCw className={isRefreshingVideo ? "animate-spin" : undefined} />
+      </Button>
+      <Button asChild variant="ghost" size="icon" className={action}>
+        <a aria-label="Open settings" title="Settings" href={SIDEPANEL_ROUTE_HREFS.settings}>
+          <Settings />
+        </a>
+      </Button>
+    </VideoInfo>
   );
 }

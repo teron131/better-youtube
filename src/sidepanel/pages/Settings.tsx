@@ -190,7 +190,7 @@ const Settings = () => {
 
   const renderModelCostLimitControl = (selectorConfig: ModelSelectorConfig) => (
     <>
-      <span className="text-[10px] font-semibold text-muted-foreground">≤</span>
+      <span className="text-sm font-semibold text-muted-foreground">≤</span>
       <Tooltip delayDuration={0}>
         <TooltipTrigger asChild>
           <Input
@@ -217,7 +217,7 @@ const Settings = () => {
               if (event.key !== "Enter") return;
               event.currentTarget.blur();
             }}
-            className="h-7 w-16 rounded-sm border-0 bg-transparent px-2 text-left text-xs shadow-none hover:bg-transparent focus-visible:ring-1 focus-visible:ring-offset-0"
+            className="h-8 w-16 rounded-lg border-0 bg-transparent px-1.5 text-left text-sm font-semibold shadow-none hover:bg-transparent focus-visible:ring-1 focus-visible:ring-offset-0"
             aria-label={selectorConfig.costLimitAriaLabel}
           />
         </TooltipTrigger>

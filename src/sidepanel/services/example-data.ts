@@ -6,7 +6,7 @@ import type { StreamingProcessingResult } from "@/core/types";
 
 import { exampleSummaryGemini } from "./example-data-gemini";
 
-export const exampleData: StreamingProcessingResult = {
+export const exampleData = {
   success: true,
   videoInfo: {
     url: "https://youtu.be/MiUHjLxm3V0",
@@ -15,9 +15,7 @@ export const exampleData: StreamingProcessingResult = {
     author: "",
     duration: "",
     uploadDate: "",
-    viewCount: 0,
-    likeCount: 0,
   },
   transcript: null,
   summary: exampleSummaryGemini,
-};
+} satisfies StreamingProcessingResult;

@@ -55,21 +55,14 @@ export function SettingsLoadingView() {
 
 export function SettingsTopbar() {
   return (
-    <header className="sticky top-0 z-20 border-b border-border/70 bg-background">
-      <div className="sidepanel-container">
-        <div className="flex h-14 w-full items-center gap-1">
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            className="-ml-2 h-9 w-9 text-muted-foreground hover:text-foreground"
-          >
-            <a aria-label="Back to main page" title="Back" href={SIDEPANEL_ROUTE_HREFS.home}>
-              <ArrowLeft />
-            </a>
-          </Button>
-          <h1 className="text-lg font-semibold tracking-tight text-foreground">Settings</h1>
-        </div>
+    <header className="settings-topbar sticky top-0 z-20 border-b border-border bg-background">
+      <div className="sidepanel-container flex h-14 items-center gap-2">
+        <Button asChild variant="ghost" size="icon" className="-ml-2 size-9 rounded-full">
+          <a aria-label="Back to main page" title="Back" href={SIDEPANEL_ROUTE_HREFS.home}>
+            <ArrowLeft />
+          </a>
+        </Button>
+        <h1 className="text-[26px]">Settings</h1>
       </div>
     </header>
   );
@@ -93,12 +86,12 @@ function LlmModelPrefixControls({
   return (
     <div className="settings-field-detail space-y-2 pt-1">
       <Label className="text-sm font-semibold">LLM model ID format</Label>
-      <div className="grid items-stretch gap-2">
-        <div className="grid gap-1 rounded-md border border-border/60 bg-muted/20 px-3 py-2 text-xs">
+      <div className="settings-control grid items-stretch gap-2">
+        <div className="grid gap-1 px-3 pt-2 text-[13px]">
           {modelPreviews.map((preview) => (
             <div
               key={preview.label}
-              className="grid min-h-0 grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-2"
+              className="grid min-h-0 grid-cols-[4rem_minmax(0,1fr)] items-center gap-2"
             >
               <span className="font-semibold text-muted-foreground">{preview.label}</span>
               <code className="min-w-0 text-xs leading-5 text-foreground [overflow-wrap:anywhere]">
@@ -108,14 +101,14 @@ function LlmModelPrefixControls({
           ))}
         </div>
 
-        <div className="grid min-h-10 grid-cols-2 rounded-md border border-border/70 bg-background p-0.5">
+        <div className="grid min-h-10 grid-cols-2 gap-1 p-1">
           {LLM_MODEL_PREFIX_OPTIONS.map((option) => (
             <button
               key={option.value}
               type="button"
               onClick={() => onChange("llmModelPrefixMode", option.value)}
               aria-pressed={settings.llmModelPrefixMode === option.value}
-              className={`h-full whitespace-nowrap rounded-sm px-1.5 text-xs font-medium transition-colors ${
+              className={`h-full whitespace-nowrap rounded-lg px-1.5 text-[13px] font-semibold transition-colors ${
                 settings.llmModelPrefixMode === option.value
                   ? "bg-foreground text-background"
                   : "text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -141,8 +134,8 @@ export function ApiConfigurationSection({
 }) {
   return (
     <section className="space-y-4">
-      <h2 className="flex items-center gap-2 text-base font-semibold">
-        <Key className="h-4 w-4 text-muted-foreground" />
+      <h2 className="settings-heading">
+        <Key />
         <span>Connection</span>
       </h2>
       <div className="space-y-4">
@@ -155,13 +148,10 @@ export function ApiConfigurationSection({
               value={settings.summarizerProvider}
               onValueChange={(value) => onChange("summarizerProvider", value)}
             >
-              <SelectTrigger
-                id="summary-provider"
-                className="h-10 rounded-md border-border/70 bg-background"
-              >
+              <SelectTrigger id="summary-provider" className="settings-control text-sm">
                 <SelectValue placeholder="Auto" />
               </SelectTrigger>
-              <SelectContent className="rounded-md">
+              <SelectContent className="rounded-xl">
                 <SelectItem value="auto">Auto</SelectItem>
                 <SelectItem value="gemini">Gemini Native</SelectItem>
                 <SelectItem value="llm">LLM</SelectItem>
@@ -181,7 +171,7 @@ export function ApiConfigurationSection({
                   href={field.href}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                  className="text-[13px] font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
                 >
                   Get key ↗
                 </a>
@@ -196,7 +186,7 @@ export function ApiConfigurationSection({
                 if (field.key !== STORAGE_KEYS.LLM_BASE_URL) return;
                 onLlmBaseUrlBlur(event.target.value);
               }}
-              className="h-10 rounded-md border-border/70 bg-background"
+              className="settings-control text-sm"
               placeholder={field.placeholder}
             />
             {field.key === STORAGE_KEYS.LLM_BASE_URL && (
@@ -218,8 +208,8 @@ export function LanguageSettingsSection({
 }) {
   return (
     <section className={SETTINGS_SECTION_CLASSNAME}>
-      <h2 className="flex items-center gap-2 text-base font-semibold">
-        <Languages className="h-4 w-4 text-muted-foreground" />
+      <h2 className="settings-heading">
+        <Languages />
         <span>Language</span>
       </h2>
       <div className="settings-field">
@@ -230,13 +220,10 @@ export function LanguageSettingsSection({
           value={settings.targetLanguage}
           onValueChange={(value) => onChange("targetLanguage", value)}
         >
-          <SelectTrigger
-            id="target-language"
-            className="h-10 rounded-md border-border/70 bg-background"
-          >
+          <SelectTrigger id="target-language" className="settings-control text-sm">
             <SelectValue placeholder="Language" />
           </SelectTrigger>
-          <SelectContent className="rounded-md">
+          <SelectContent className="rounded-xl">
             {TARGET_LANGUAGES.map((language) => (
               <SelectItem key={language.value} value={language.value}>
                 {language.label}
@@ -244,9 +231,9 @@ export function LanguageSettingsSection({
             ))}
           </SelectContent>
         </Select>
-        <p className="text-[13px] leading-5 text-muted-foreground">
+        <p className="settings-field-detail text-[13px] leading-5 text-muted-foreground">
           {
-            "Summaries and answers are written in it, and captions in another language start with a translation into it. Auto follows the video."
+            "Sets the language for summaries and replies, and the default for caption translations. Auto follows the video."
           }
         </p>
       </div>
@@ -267,8 +254,8 @@ export function CaptionSettingsSection({
 }) {
   return (
     <section className={SETTINGS_SECTION_CLASSNAME}>
-      <h2 className="flex items-center gap-2 text-base font-semibold">
-        <Captions className="h-4 w-4 text-muted-foreground" />
+      <h2 className="settings-heading">
+        <Captions />
         <span>Captions</span>
       </h2>
       <ModelField
@@ -311,8 +298,8 @@ export function SummarySettingsSection({
 }) {
   return (
     <section className={SETTINGS_SECTION_CLASSNAME}>
-      <h2 className="flex items-center gap-2 text-base font-semibold">
-        <FileText className="h-4 w-4 text-muted-foreground" />
+      <h2 className="settings-heading">
+        <FileText />
         <span>Summary &amp; chat</span>
       </h2>
       <ModelField
@@ -365,8 +352,8 @@ export function StorageSettingsSection({
 }) {
   return (
     <section className={SETTINGS_SECTION_CLASSNAME}>
-      <h2 className="flex items-center gap-2 text-base font-semibold">
-        <Trash2 className="h-4 w-4 text-muted-foreground" />
+      <h2 className="settings-heading">
+        <Trash2 />
         <span>Storage</span>
       </h2>
       <div className="flex items-center justify-between gap-4">
@@ -380,7 +367,7 @@ export function StorageSettingsSection({
           type="button"
           variant="outline"
           size="sm"
-          className="shrink-0 hover:border-destructive/50 hover:bg-destructive/10 hover:text-foreground"
+          className="shrink-0 rounded-full hover:border-destructive/50 hover:bg-destructive/10 hover:text-foreground"
           aria-label="Clear cached storage"
           onClick={onClearStoredData}
           disabled={isClearingStorage}
@@ -407,13 +394,13 @@ function FontSizeControl({
     <div
       role="group"
       aria-label={label}
-      className="flex shrink-0 items-center rounded-md border border-border/70 bg-background p-0.5"
+      className="settings-control flex shrink-0 items-center p-0.5"
     >
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="h-9 w-9"
+        className="size-9 rounded-lg"
         aria-label={`Decrease ${label.toLowerCase()}`}
         title="Decrease size"
         disabled={value <= FONT_SCALE.MIN}
@@ -424,19 +411,19 @@ function FontSizeControl({
       <Button
         type="button"
         variant="ghost"
-        className="h-9 w-20 gap-1.5 px-1 tabular-nums"
+        className="h-9 w-20 gap-1.5 rounded-lg px-1 font-semibold tabular-nums"
         aria-label={`Reset ${label.toLowerCase()} to default (${FONT_SCALE.DEFAULT}%); current ${value}%`}
         title={`Reset to default (${FONT_SCALE.DEFAULT}%)`}
         onClick={() => onChange(FONT_SCALE.DEFAULT)}
       >
         <span>{value}%</span>
-        <RotateCcw aria-hidden="true" className="!size-3" />
+        <RotateCcw aria-hidden="true" className="!size-3.5" />
       </Button>
       <Button
         type="button"
         variant="ghost"
         size="icon"
-        className="h-9 w-9"
+        className="size-9 rounded-lg"
         aria-label={`Increase ${label.toLowerCase()}`}
         title="Increase size"
         disabled={value >= FONT_SCALE.MAX}

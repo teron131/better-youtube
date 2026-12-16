@@ -3,7 +3,8 @@
 @tailwind components;
 @tailwind utilities;
 
-/* The video workspace shares one scroll area and keeps the composer outside it. */
+/* Keep both headers, the reader, and the pinned composer on the same text edges. */
+.video-poster,
 .video-workspace .sidepanel-container,
 .settings-page .sidepanel-container {
   max-width: 48rem;
@@ -11,67 +12,256 @@
   padding-right: clamp(1rem, 4vw, 1.5rem);
 }
 
-/* The rail browses text independently; only the current video caption receives the red accent. */
+/* Red marks playback alone: the rail, its handle, and the time of the paragraph being spoken. */
+.video-workspace {
+  --playback: #ff0033;
+}
+:is(.video-workspace, .settings-page, .panel-popover) .lucide {
+  stroke-width: 2.6;
+}
+:is(.video-workspace, .settings-page, .panel-popover) :is(button, a) > .lucide {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+.video-poster {
+  margin-inline: auto;
+  width: 100%;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding-block: 0.5rem 0.375rem;
+  max-height: 45dvh;
+  overflow-y: auto;
+}
+.poster-meta {
+  color: hsl(var(--secondary-foreground));
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  flex: none;
+  width: clamp(7.5rem, 36vw, 9rem);
+}
+.poster-thumbnail {
+  pointer-events: none;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  border-radius: 0.6rem;
+}
+.poster-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.poster-thumbnail span {
+  position: absolute;
+  right: 0.3rem;
+  bottom: 0.3rem;
+}
+.poster-meta .lucide {
+  color: hsl(var(--muted-foreground));
+}
+.settings-topbar h1 {
+  font-family: "Anton", Impact, sans-serif;
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.21;
+}
+.poster-title {
+  @apply line-clamp-3;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.video-poster[data-compact="true"] {
+  flex-direction: row-reverse;
+  align-items: center;
+  padding-block: 0.625rem;
+}
+.video-poster[data-compact="true"] .poster-details {
+  margin-right: auto;
+  flex-direction: row-reverse;
+  gap: 0.625rem;
+}
+.video-poster[data-compact="true"] .poster-title {
+  -webkit-line-clamp: 2;
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+.video-poster[data-compact="true"] .poster-meta {
+  width: 3.75rem;
+}
+.video-poster[data-compact="true"] .poster-thumbnail {
+  border-radius: 0.375rem;
+}
+/* One bar holds the view switch and the open view's tools. The switch is a pill like the panel's other controls; fill alone marks the open view, since red belongs to playback. */
+.workspace-bar {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+}
+.workspace-tabs {
+  display: flex;
+  flex: none;
+  gap: 0.125rem;
+  padding: 0.1875rem;
+  border-radius: 9999px;
+  background: hsl(var(--card));
+}
+.workspace-tab {
+  height: 1.875rem;
+  padding-inline: 0.8125rem;
+  border-radius: 9999px;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  transition:
+    color 120ms,
+    background-color 120ms;
+}
+.workspace-tab[aria-pressed="true"] {
+  background: hsl(var(--accent));
+}
+.workspace-tab[aria-pressed="true"],
+.workspace-tab:hover {
+  color: hsl(var(--foreground));
+}
+.workspace-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.25rem;
+  min-width: 0;
+  margin-left: auto;
+}
+/* The caption action keeps its label only where its longest one, "Translating", still fits beside the switch and tools; narrower bars show its icon alone. */
+@container (width < 24rem) {
+  .workspace-bar .caption-action {
+    padding-inline: 0.5625rem 0.4375rem;
+  }
+  .caption-action-label {
+    display: none;
+  }
+}
+.panel-popover {
+  max-height: var(--radix-popover-content-available-height);
+}
+.chat-question {
+  margin-left: auto;
+  max-width: 88%;
+  width: fit-content;
+  padding: 0.75rem 1rem;
+  border-radius: 1.35rem 1.35rem 0.4rem 1.35rem;
+  background: hsl(var(--muted));
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+/* A thin progress line under the tool bar; its handle appears once the rail is hovered, focused, or dragged. */
 .caption-timeline-rail {
   appearance: none;
-  writing-mode: vertical-lr;
-  direction: ltr;
-  background: transparent;
-  cursor: ns-resize;
+  display: block;
+  width: 100%;
+  height: 1rem;
+  margin-bottom: 0.25rem;
+  background: transparent center / 100% 3px no-repeat;
+  cursor: pointer;
   touch-action: none;
-}
-.caption-timeline-rail::-webkit-slider-runnable-track {
-  width: 3px;
-  height: 100%;
-  border-radius: 4px;
-  background: hsl(var(--border));
 }
 .caption-timeline-rail::-webkit-slider-thumb {
   appearance: none;
-  width: 9px;
-  height: 28px;
-  margin-left: -3px;
-  border-radius: 5px;
-  background: hsl(var(--muted-foreground));
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--playback);
+  transform: scale(0);
+  transition: transform 120ms;
 }
-.caption-timeline-rail::-moz-range-track {
-  width: 3px;
-  height: 100%;
-  border: 0;
-  border-radius: 4px;
-  background: hsl(var(--border));
+.caption-timeline-rail:is(:hover, :focus-visible, :active)::-webkit-slider-thumb {
+  transform: scale(1);
 }
-.caption-timeline-rail::-moz-range-thumb {
-  width: 9px;
-  height: 28px;
-  border: 0;
-  border-radius: 5px;
-  background: hsl(var(--muted-foreground));
+/* Every paragraph's time sits in one column wide enough for "59:59", or "1:24:35" in videos over an hour; a 10-hour time only narrows the gap. */
+.caption-timeline {
+  --caption-time-width: 2.75rem;
+}
+.caption-timeline[data-hours="true"] {
+  --caption-time-width: 3.5rem;
 }
 .caption-timeline-lines {
   scrollbar-width: none;
+  /* End can scroll to the last line before React mounts the floating Sync button. */
+  padding-bottom: 3.5rem;
 }
-.caption-timeline-lines::-webkit-scrollbar {
-  display: none;
+.caption-paragraph {
+  display: grid;
+  grid-template-columns: var(--caption-time-width) minmax(0, 1fr);
+  align-items: first baseline;
+  column-gap: 0.75rem;
+  padding-block: 0.625rem;
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  letter-spacing: -0.011em;
+  /* Unspoken text sits well below spoken text so the playhead's progress reads at a glance; still 6.9:1 on the background. */
+  color: hsl(0 0% 58%);
 }
-.caption-timeline-row[aria-current="true"]::before {
-  content: "";
-  position: absolute;
-  inset: 6px auto 6px 0;
-  width: 2px;
-  border-radius: 2px;
-  background: hsl(var(--primary));
+.caption-paragraph p {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
 }
-.caption-timeline-row[aria-current="true"] .caption-timestamp {
-  color: hsl(var(--primary));
+.caption-timestamp {
+  justify-self: start;
+  margin-left: -0.25rem;
+  padding-inline: 0.25rem;
+  border-radius: 0.4375rem;
+  text-align: left;
+  color: hsl(var(--muted-foreground));
+}
+.caption-timestamp:enabled:hover {
+  background: hsl(var(--accent));
+  color: hsl(var(--foreground));
+}
+.caption-paragraph[data-current] .caption-timestamp {
+  color: var(--playback);
+  font-weight: 700;
+}
+/* Spoken text brightens behind the playhead, the way a marked-up script reads. */
+.caption-phrase[data-spoken] {
+  color: hsl(var(--secondary-foreground));
+}
+.caption-phrase[data-seekable] {
+  cursor: pointer;
+}
+.caption-phrase[data-seekable]:hover {
+  color: hsl(var(--foreground));
+}
+.caption-phrase[aria-current="true"] {
+  color: hsl(var(--foreground));
+  background: hsl(var(--accent));
+  border-radius: 0.3125rem;
+  padding-block: 0.125rem;
+  padding-inline: 0.1875rem;
+  margin-inline: -0.1875rem;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
 }
 @media (pointer: coarse) {
   .caption-timestamp {
     min-height: 44px;
   }
-  .caption-timeline-gutter,
-  .caption-timeline-rail {
-    min-width: 44px;
+}
+@media (max-height: 620px) {
+  .video-poster {
+    gap: 0.125rem;
+    padding-block: 0.25rem 0.5rem;
   }
 }
 
@@ -91,7 +281,45 @@
   min-width: 0;
   overflow-wrap: anywhere;
   font-size: inherit;
-  line-height: 1.7;
+  line-height: 1.58;
+  letter-spacing: -0.01em;
+  text-wrap: pretty;
+}
+.summary-reply .chat-markdown {
+  color: hsl(var(--secondary-foreground));
+  scroll-margin-block-start: 4rem;
+  outline: none;
+}
+.summary-reply .chat-markdown > p:first-child {
+  color: hsl(var(--foreground));
+  font-size: 1.13em;
+  font-weight: 550;
+  line-height: 1.4;
+  letter-spacing: -0.025em;
+}
+.summary-reply .chat-markdown > :is(h1, h2, h3) {
+  scroll-margin-block-start: 4rem;
+  color: hsl(var(--foreground));
+  text-wrap: balance;
+  letter-spacing: -0.025em;
+  outline: none;
+}
+.chat-markdown .heading-time {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  margin-top: 0.5rem;
+  color: hsl(var(--muted-foreground));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: normal;
+}
+.chat-markdown .heading-time::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: hsl(var(--border));
 }
 .chat-markdown > :first-child {
   margin-top: 0;
@@ -206,7 +434,7 @@
     --popover: 0 0% 100%;
     --popover-foreground: 0 0% 5%;
 
-    --primary: 0 100% 40%;
+    --primary: 0 0% 9%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 0 0% 96%;
@@ -223,7 +451,7 @@
 
     --border: 0 0% 89%;
     --input: 0 0% 89%;
-    --ring: 0 100% 40%;
+    --ring: 0 0% 40%;
 
     --radius: 0.5rem;
 
@@ -238,33 +466,33 @@
 
   .dark {
     /* Dark mode colors */
-    --background: 0 0% 0%;
-    --foreground: 0 0% 98%;
+    --background: 0 0% 4%;
+    --foreground: 0 0% 96%;
 
-    --card: 0 0% 6%;
+    --card: 0 0% 9%;
     --card-foreground: 0 0% 98%;
 
-    --popover: 0 0% 8%;
+    --popover: 0 0% 10%;
     --popover-foreground: 0 0% 98%;
 
-    --primary: 0 100% 40%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 0 0% 94%;
+    --primary-foreground: 0 0% 6%;
 
-    --secondary: 0 0% 12%;
-    --secondary-foreground: 0 0% 95%;
+    --secondary: 0 0% 15%;
+    --secondary-foreground: 0 0% 86%;
 
     --muted: 0 0% 15%;
-    --muted-foreground: 0 0% 65%;
+    --muted-foreground: 0 0% 69%;
 
-    --accent: 0 20% 18%;
+    --accent: 0 0% 19%;
     --accent-foreground: 0 0% 98%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 0 0% 18%;
-    --input: 0 0% 12%;
-    --ring: 0 100% 40%;
+    --border: 0 0% 19%;
+    --input: 0 0% 23%;
+    --ring: 0 0% 68%;
 
     /* Summary sizes at the 100% reading scale. */
     --summary-font-size-base: 18px;
@@ -331,6 +559,24 @@
   contain: layout;
 }
 
+.settings-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  font-size: 1.125rem;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+}
+.settings-heading > .lucide:first-child {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: hsl(var(--secondary-foreground));
+}
+.settings-control {
+  background-color: hsl(var(--card));
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.75rem;
+}
 /* Settings fields stack in side panels and align into label/control rows when space permits. */
 .settings-field {
   display: grid;

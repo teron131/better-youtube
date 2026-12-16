@@ -1,31 +1,18 @@
-/**
- * Video header card: the thumbnail with letterbox bars cropped away, then title, channel, and compact stats.
- */
+/** Keeps the current video identifiable in both reading layouts, with full details on demand. */
 
-import { CalendarDays, Clock, Eye, ThumbsUp, User } from "lucide-react";
+import * as Popover from "@radix-ui/react-popover";
+import { ChevronsDown, ChevronsUp, Eye, Play, ThumbsUp } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 
+import type { VideoInfoResponse } from "@/core/types";
 import { formatDate, trimLeadingZeros } from "@/core/utils/date";
 import { s2tw } from "@/core/utils/text";
 import { extractVideoId, getThumbnailUrl } from "@/core/utils/url";
 
-interface InfoItemProps {
-  icon: ReactNode;
-  value: string;
-  title?: string;
-}
+import { Button } from "./ui/button";
 
-const InfoItem = ({ icon, value, title }: InfoItemProps) => (
-  <div className="flex min-w-0 items-center gap-1.5" title={title}>
-    <div className="flex h-3.5 w-3.5 shrink-0 items-center justify-center [&_svg]:h-3.5 [&_svg]:w-3.5">
-      {icon}
-    </div>
-    <span className="min-w-0 break-words">{value}</span>
-  </div>
-);
-
-// YouTube-style counts keep the stats row on one line in narrow panels; the exact value stays in the tooltip.
-const compactCount = new Intl.NumberFormat(undefined, {
+// The tooltip and video details keep the exact value when the header rounds the count.
+const compactCount = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 1,
 });
@@ -185,111 +172,134 @@ function useCroppedThumbnail(thumbnail?: string | null, url?: string | null): st
 }
 
 interface VideoInfoProps {
-  url?: string | null;
-  title?: string | null;
-  thumbnail?: string | null;
-  author?: string | null;
-  duration?: string | null;
-  viewCount?: number | null;
-  likeCount?: number | null;
-  uploadDate?: string | null;
+  video?: VideoInfoResponse | null;
+  loading: boolean;
+  captionToggle: ReactNode;
+  children: ReactNode;
 }
 
-export const VideoInfo = ({
-  title,
-  thumbnail,
-  author,
-  duration,
-  viewCount,
-  likeCount,
-  uploadDate,
-  url,
-}: VideoInfoProps) => {
-  const displayDuration = trimLeadingZeros(duration || undefined);
-  const formattedUploadDate = formatDate(uploadDate);
-  const displayThumbnail = useCroppedThumbnail(thumbnail, url);
-  const displayTitle = title ? s2tw(title) : title;
-  const displayAuthor = author ? s2tw(author) : author;
-  const primaryInfoItems = [
-    displayAuthor
-      ? {
-          key: "author",
-          icon: <User className="h-4 w-4" />,
-          value: displayAuthor,
-        }
-      : null,
-    displayDuration
-      ? {
-          key: "duration",
-          icon: <Clock className="h-4 w-4" />,
-          value: displayDuration,
-        }
-      : null,
-    formattedUploadDate
-      ? {
-          key: "uploadDate",
-          icon: <CalendarDays className="h-4 w-4" />,
-          value: formattedUploadDate,
-        }
-      : null,
-  ].filter(Boolean) as Array<InfoItemProps & { key: string }>;
-  const metricItems = [
-    viewCount != null
-      ? {
-          key: "views",
-          icon: <Eye className="h-4 w-4" />,
-          value: compactCount.format(viewCount),
-          title: `${viewCount.toLocaleString()} views`,
-        }
-      : null,
-    likeCount != null
-      ? {
-          key: "likes",
-          icon: <ThumbsUp className="h-4 w-4" />,
-          value: compactCount.format(likeCount),
-          title: `${likeCount.toLocaleString()} likes`,
-        }
-      : null,
-  ].filter(Boolean) as Array<InfoItemProps & { key: string }>;
-
-  if (!title) return null;
+export function VideoInfo({ video, loading, captionToggle, children }: VideoInfoProps) {
+  const image = useCroppedThumbnail(video?.thumbnail, video?.url);
+  const [failedImage, setFailedImage] = useState<string>();
+  const [collapsed, setCollapsed] = useState(false);
+  const compact = collapsed && !!video?.title;
+  const toggleLabel = compact ? "Expand video header" : "Collapse video header";
+  const thumbnail = image !== failedImage ? image : null;
+  const title = video?.title ? s2tw(video.title) : loading ? "Loading video…" : "Open a video";
+  const author = video?.author ? s2tw(video.author) : "Better YouTube";
+  const duration = trimLeadingZeros(video?.duration);
+  const date = formatDate(video?.uploadDate);
+  const stats = [
+    { icon: Eye, count: video?.viewCount, label: "views" },
+    { icon: ThumbsUp, count: video?.likeCount, label: "likes" },
+  ].flatMap(({ icon, count, label }) => (count == null ? [] : [{ icon, count, label }]));
 
   return (
-    <section className="py-1">
-      <div className="grid grid-cols-[96px_minmax(0,1fr)] items-start gap-x-3 gap-y-2.5 min-[480px]:grid-cols-[144px_minmax(0,1fr)] md:grid-cols-[192px_minmax(0,1fr)]">
-        <div className="w-full">
-          <div className="overflow-hidden rounded-lg bg-muted/30">
-            {displayThumbnail ? (
-              <img
-                src={displayThumbnail}
-                alt={title || "Video thumbnail"}
-                className="block aspect-video w-full object-cover"
-                decoding="async"
-              />
-            ) : (
-              <div className="aspect-video w-full" />
-            )}
+    <header className="video-poster" data-compact={compact}>
+      <div className="flex shrink-0 items-center justify-between gap-2 text-secondary-foreground">
+        {!compact && (
+          <div className="flex min-w-0 items-center gap-1.5 text-[13px] font-semibold">
+            <Play className="size-3.5 shrink-0 fill-current" aria-hidden="true" />
+            <span className="truncate">{author}</span>
           </div>
-        </div>
-
-        <div className="min-w-0">
-          <h1 className="line-clamp-3 break-words text-[17px] font-semibold leading-snug tracking-tight text-foreground min-[480px]:text-xl">
-            {displayTitle || "Title not available"}
-          </h1>
-        </div>
-        <div className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs leading-5 text-muted-foreground">
-          {primaryInfoItems.map(({ key, ...item }) => (
-            <InfoItem key={key} {...item} />
-          ))}
-          {metricItems.length > 0 && (
-            <div className="flex items-center gap-x-3">
-              {metricItems.map(({ key, ...item }) => (
-                <InfoItem key={key} {...item} />
-              ))}
-            </div>
+        )}
+        <div className="flex items-center">
+          {captionToggle}
+          {!compact && children}
+          {video?.title && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8 rounded-full"
+              aria-label={toggleLabel}
+              title={toggleLabel}
+              aria-expanded={!compact}
+              onClick={() => setCollapsed(!compact)}
+            >
+              {compact ? <ChevronsDown /> : <ChevronsUp />}
+            </Button>
           )}
         </div>
       </div>
-    </section>
+      {video?.title ? (
+        <Popover.Root>
+          <div className="poster-details relative flex min-w-0 items-center justify-between gap-3">
+            <h1 className="min-w-0">
+              <Popover.Trigger asChild>
+                <button
+                  type="button"
+                  aria-label={`Video details: ${title}`}
+                  title={title}
+                  className="poster-title rounded-sm text-left after:absolute after:inset-0 focus-visible:outline-ring"
+                >
+                  {title}
+                </button>
+              </Popover.Trigger>
+            </h1>
+
+            {(thumbnail || (!compact && (duration || stats.length > 0))) && (
+              <div className="poster-meta">
+                {(thumbnail || duration) && (
+                  <span className={thumbnail ? "poster-thumbnail" : undefined}>
+                    {thumbnail && (
+                      <img src={thumbnail} alt="" onError={() => setFailedImage(thumbnail)} />
+                    )}
+                    {duration && !compact && (
+                      <span className="rounded bg-black/85 px-1 py-0.5 text-xs font-semibold leading-none tabular-nums text-white">
+                        {duration}
+                      </span>
+                    )}
+                  </span>
+                )}
+                {!compact && stats.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-sm font-bold tabular-nums max-[359px]:gap-x-1.5 max-[359px]:text-[13px]">
+                    {stats.map(({ icon: Icon, count, label }) => (
+                      <span
+                        key={label}
+                        className="relative inline-flex items-center gap-1"
+                        title={count.toLocaleString() + " " + label}
+                      >
+                        <Icon className="size-[17px] max-[359px]:size-[15px]" aria-hidden="true" />
+                        {compactCount.format(count)}
+                        <span className="sr-only"> {label}</span>
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+          <Popover.Portal>
+            <Popover.Content
+              align="start"
+              collisionPadding={12}
+              sideOffset={8}
+              className="panel-popover z-50 w-80 max-w-[calc(100vw-2rem)] space-y-3 overflow-y-auto rounded-2xl border bg-popover p-4 text-popover-foreground shadow-xl"
+            >
+              {thumbnail && (
+                <img
+                  src={thumbnail}
+                  alt=""
+                  className="aspect-video w-full rounded-lg object-cover"
+                />
+              )}
+              <p className="break-words font-semibold">{title}</p>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                {video.author && <span className="break-all">{author}</span>}
+                {duration && <span>{duration}</span>}
+                {date && <span>{date}</span>}
+                {stats.map(({ count, label }) => (
+                  <span key={label}>
+                    {count.toLocaleString()} {label}
+                  </span>
+                ))}
+              </div>
+            </Popover.Content>
+          </Popover.Portal>
+        </Popover.Root>
+      ) : (
+        <h1 className="poster-title">{title}</h1>
+      )}
+    </header>
   );
-};
+}

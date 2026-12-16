@@ -1,6 +1,6 @@
 {
   "name": "better-youtube",
-  "version": "0.17.1",
+  "version": "0.18.0",
   "description": "YouTube caption refinement and AI-powered summarization",
   "packageManager": "pnpm@10.28.1",
   "type": "module",
@@ -17,6 +17,7 @@
     "test:chrome-tab": "node --experimental-strip-types --test tests/chromeTabTranscript.test.ts"
   },
   "dependencies": {
+    "@fontsource/anton": "5.3.1",
     "@google/genai": "^1.38.0",
     "@langchain/core": "^1.1.39",
     "@langchain/openai": "^1.4.4",

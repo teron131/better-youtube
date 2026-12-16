@@ -22,19 +22,16 @@ interface EditableComboboxProps {
   onChange: (value: string) => void;
   options: ComboboxOption[];
   placeholder?: string;
+  /** Swaps the field for a compact button: the field, headed by `label`, moves into the list, which opens above `anchor` at its width. */
+  compact?: { label: string; anchor: React.RefObject<HTMLElement> };
   className?: string;
   inputClassName?: string;
   contentClassName?: string;
-  renderOption?: (option: ComboboxOption) => React.ReactNode;
-  renderIcon?: (value: string) => React.ReactNode;
   onOpen?: () => void;
   type?: "text" | "url";
 }
 
-export function findExactComboboxOption(
-  options: ComboboxOption[],
-  value: string,
-): ComboboxOption | null {
+function findExactComboboxOption(options: ComboboxOption[], value: string): ComboboxOption | null {
   const trimmedValue = value.trim();
   if (!trimmedValue) {
     return null;
@@ -151,17 +148,17 @@ export function EditableCombobox({
   onChange,
   options,
   placeholder,
+  compact,
   className,
   inputClassName,
   contentClassName,
-  renderOption,
-  renderIcon,
   onOpen,
   type = "text",
 }: EditableComboboxProps) {
   const [open, setOpen] = React.useState(false);
   const [searchText, setSearchText] = React.useState("");
   const [triggerWidth, setTriggerWidth] = React.useState<number | undefined>(undefined);
+  const isCompact = compact !== undefined;
   const containerRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLInputElement>(null);
   const selectedOption = React.useMemo(
@@ -205,10 +202,10 @@ export function EditableCombobox({
 
   // The portaled list cannot inherit the input's width.
   React.useEffect(() => {
-    if (open && containerRef.current) {
+    if (open && !isCompact && containerRef.current) {
       setTriggerWidth(containerRef.current.offsetWidth);
     }
-  }, [open]);
+  }, [open, isCompact]);
 
   const isSelectedOptionQuery = matchesSelectedOptionQuery(searchText);
 
@@ -226,11 +223,12 @@ export function EditableCombobox({
   const setOpenState = React.useCallback(
     (nextOpen: boolean) => {
       if (nextOpen && !open) {
+        if (isCompact) setSearchText("");
         onOpen?.();
       }
       setOpen(nextOpen);
     },
-    [onOpen, open],
+    [onOpen, open, isCompact],
   );
 
   const openDropdown = () => {
@@ -288,60 +286,85 @@ export function EditableCombobox({
     ? searchText || selectedOption?.label || value || ""
     : selectedOption?.label || value || "";
 
+  const input = (
+    <Input
+      ref={inputRef}
+      type={type}
+      value={isCompact ? searchText : displayValue}
+      aria-label={compact?.label}
+      onChange={handleInputChange}
+      onFocus={handleInputFocus}
+      onClick={() => !open && setOpenState(true)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          commitInputValue();
+          return;
+        }
+
+        if (event.key === "Escape") {
+          event.preventDefault();
+          closeDropdown();
+        }
+      }}
+      placeholder={isCompact ? "Search or enter model ID" : placeholder}
+      className={cn(
+        isCompact ? "text-sm" : "pr-10 transition-all duration-200",
+        selectedOption?.icon && !isCompact ? "pl-10" : "pl-3",
+        open ? "ring-1 ring-primary/20 border-primary/25" : "border-border/50",
+        inputClassName,
+      )}
+      autoComplete="off"
+    />
+  );
   return (
     <div ref={containerRef} className={cn("relative w-full", className)}>
       <PopoverPrimitive.Root open={open} onOpenChange={setOpenState} modal={false}>
-        <PopoverPrimitive.Anchor asChild>
-          <div className="relative flex items-center">
-            {renderIcon && (
-              <div className="absolute left-3 z-10 flex h-5 w-5 items-center justify-center overflow-hidden pointer-events-none [&_img]:h-full [&_img]:w-full [&_img]:object-contain">
-                {renderIcon(value)}
-              </div>
-            )}
-
-            <Input
-              ref={inputRef}
-              type={type}
-              value={displayValue}
-              onChange={handleInputChange}
-              onFocus={handleInputFocus}
-              onClick={() => !open && setOpenState(true)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  commitInputValue();
-                  return;
-                }
-
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  closeDropdown();
-                }
-              }}
-              placeholder={placeholder}
-              className={cn(
-                "pr-10 transition-all duration-200",
-                renderIcon ? "pl-10" : "pl-3",
-                open ? "ring-1 ring-primary/20 border-primary/25" : "border-border/50",
-                inputClassName,
+        {compact ? (
+          <>
+            <PopoverPrimitive.Trigger asChild>
+              <Button
+                type="button"
+                variant="secondary"
+                aria-label={compact.label + ": " + (selectedOption?.label || value)}
+                title={selectedOption?.label || value}
+                className="h-8 max-w-full gap-1.5 rounded-full px-2.5 font-semibold"
+              >
+                {selectedOption?.icon && (
+                  <span className="size-4 shrink-0">{selectedOption.icon}</span>
+                )}
+                <span className="truncate">{selectedOption?.label || value || placeholder}</span>
+                <ChevronDown className="text-muted-foreground" />
+              </Button>
+            </PopoverPrimitive.Trigger>
+            {/* Must follow the trigger: until Radix sees a custom anchor, the trigger registers itself as the anchor, and the last to register on mount wins. */}
+            <PopoverPrimitive.Anchor virtualRef={compact.anchor} />
+          </>
+        ) : (
+          <PopoverPrimitive.Anchor asChild>
+            <div className="relative flex items-center">
+              {selectedOption?.icon && (
+                <div className="absolute left-3 z-10 flex h-5 w-5 items-center justify-center overflow-hidden pointer-events-none [&_img]:h-full [&_img]:w-full [&_img]:object-contain">
+                  {selectedOption.icon}
+                </div>
               )}
-              autoComplete="off"
-            />
 
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="absolute right-0 top-0 h-full w-10 text-muted-foreground hover:text-foreground hover:bg-transparent"
-              onClick={toggleOpen}
-              aria-label="Toggle options"
-            >
-              <ChevronDown
-                className={cn("h-4 w-4 transition-transform duration-200", open && "rotate-180")}
-              />
-            </Button>
-          </div>
-        </PopoverPrimitive.Anchor>
+              {input}
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute right-0 top-0 h-full w-10 text-muted-foreground hover:text-foreground hover:bg-transparent"
+                onClick={toggleOpen}
+                aria-label="Toggle options"
+              >
+                <ChevronDown
+                  className={cn("h-4 w-4 transition-transform duration-200", open && "rotate-180")}
+                />
+              </Button>
+            </div>
+          </PopoverPrimitive.Anchor>
+        )}
 
         <PopoverPrimitive.Portal>
           <PopoverPrimitive.Content
@@ -349,10 +372,12 @@ export function EditableCombobox({
               "z-[9999] overflow-hidden rounded-md border bg-popover text-popover-foreground shadow-xl animate-in fade-in-0 zoom-in-95",
               contentClassName,
             )}
-            style={{ width: triggerWidth }}
+            style={{ width: isCompact ? "var(--radix-popover-trigger-width)" : triggerWidth }}
+            collisionPadding={isCompact ? 12 : 0}
+            side={isCompact ? "top" : "bottom"}
             align="start"
-            sideOffset={4}
-            onOpenAutoFocus={(e) => e.preventDefault()}
+            sideOffset={isCompact ? 8 : 4}
+            onOpenAutoFocus={isCompact ? undefined : (e) => e.preventDefault()}
             onInteractOutside={(e) => {
               // The input sits outside the portaled list, so clicking it would otherwise close the list.
               if (containerRef.current?.contains(e.target as Node)) {
@@ -360,6 +385,12 @@ export function EditableCombobox({
               }
             }}
           >
+            {compact && (
+              <div className="space-y-2 p-3 pb-1">
+                <div className="text-sm font-semibold">{compact.label}</div>
+                {input}
+              </div>
+            )}
             <div className="max-h-60 overflow-y-auto p-1 bg-popover border-border/60">
               {filteredOptions.length === 0 ? (
                 <div className="py-6 text-center text-sm text-muted-foreground">
@@ -371,35 +402,21 @@ export function EditableCombobox({
                     <button
                       type="button"
                       key={option.value}
-                      className={cn(
-                        "relative flex w-full min-w-0 cursor-default select-none items-start justify-start rounded-sm py-1.5 pl-8 pr-2 text-left text-sm outline-none hover:bg-accent hover:text-accent-foreground transition-colors",
-                      )}
-                      onMouseDown={(e) => {
-                        e.preventDefault(); // Prevent focus loss from input
-                        handleOptionSelect(option);
-                      }}
+                      className="relative flex w-full min-w-0 cursor-default select-none items-start gap-2 rounded-sm py-1.5 pl-8 pr-2 text-left text-sm outline-none focus-visible:bg-accent hover:bg-accent hover:text-accent-foreground transition-colors"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleOptionSelect(option)}
                     >
                       {value === option.value && (
                         <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
                           <Check className="h-4 w-4" />
                         </span>
                       )}
-                      <div className="flex w-full items-start gap-2 text-left">
-                        {renderOption ? (
-                          renderOption(option)
-                        ) : (
-                          <>
-                            {option.icon && (
-                              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
-                                {option.icon}
-                              </span>
-                            )}
-                            <span className="min-w-0 flex-1 whitespace-normal text-left">
-                              {option.label}
-                            </span>
-                          </>
-                        )}
-                      </div>
+                      {option.icon && (
+                        <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">
+                          {option.icon}
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1 whitespace-normal">{option.label}</span>
                     </button>
                   ))}
                 </div>

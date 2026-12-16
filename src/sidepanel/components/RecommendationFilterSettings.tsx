@@ -258,7 +258,7 @@ export function RecommendationFilterSettings() {
                 onChange={(event) =>
                   void handleSettingChange("minViews", Math.max(0, Number(event.target.value) || 0))
                 }
-                className="h-9 w-28 rounded-md border-border/70 bg-background px-3 text-sm font-semibold"
+                className="h-9 w-28 settings-control px-3 text-sm font-semibold"
               />
               <span>views.</span>
             </span>
@@ -284,7 +284,7 @@ export function RecommendationFilterSettings() {
                     Math.max(0, Number(event.target.value) || 0),
                   )
                 }
-                className="h-9 w-28 rounded-md border-border/70 bg-background px-3 text-sm font-semibold"
+                className="h-9 w-28 settings-control px-3 text-sm font-semibold"
               />
               <span>viewers.</span>
             </span>
@@ -306,7 +306,7 @@ export function RecommendationFilterSettings() {
                   Math.max(0, Number(event.target.value) || 0),
                 )
               }
-              className="input-no-spinner h-9 w-24 rounded-md border-border/70 bg-background px-3 text-sm font-semibold"
+              className="input-no-spinner h-9 w-24 settings-control px-3 text-sm font-semibold"
             />
             <span className="inline-flex items-center gap-2 whitespace-nowrap">
               <span>and</span>
@@ -322,7 +322,7 @@ export function RecommendationFilterSettings() {
                     Math.max(0, Number(event.target.value) || 0),
                   )
                 }
-                className="h-9 w-24 rounded-md border-border/70 bg-background px-3 text-sm font-semibold"
+                className="h-9 w-24 settings-control px-3 text-sm font-semibold"
               />
               <span>seconds.</span>
             </span>
@@ -355,7 +355,7 @@ export function RecommendationFilterSettings() {
                     })(),
                   )
                 }
-                className="h-9 w-24 rounded-md border-border/70 bg-background px-3 text-sm font-semibold"
+                className="h-9 w-24 settings-control px-3 text-sm font-semibold"
               />
               <span>years.</span>
             </span>
@@ -381,7 +381,7 @@ export function RecommendationFilterSettings() {
                     Math.max(0, Number(event.target.value) || 0),
                   )
                 }
-                className="h-9 w-24 rounded-md border-border/70 bg-background px-3 text-sm font-semibold"
+                className="h-9 w-24 settings-control px-3 text-sm font-semibold"
               />
             </span>
             <span>per channel whose membership you bought.</span>
@@ -394,12 +394,12 @@ export function RecommendationFilterSettings() {
 
   return (
     <details className="settings-filters group space-y-4 border-t border-border/70 pt-5">
-      <summary className="flex cursor-pointer list-none items-center gap-2 text-base font-semibold">
-        <ListFilter className="h-4 w-4 text-muted-foreground" />
+      <summary className="settings-heading cursor-pointer list-none">
+        <ListFilter />
         <span>Recommendation filters</span>
         <ChevronDown
           aria-hidden="true"
-          className="ml-auto h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180"
+          className="ml-auto size-[18px] text-muted-foreground transition-transform group-open:rotate-180"
         />
       </summary>
 
@@ -410,17 +410,17 @@ export function RecommendationFilterSettings() {
             <div key={item.key} className="min-w-0 space-y-2 border-b border-border/50 py-3">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-2">
-                  <Icon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <Icon className="size-[18px] shrink-0 text-muted-foreground" />
                   <div className="text-sm font-semibold leading-5">{item.title}</div>
                 </div>
                 <Switch
                   aria-label={item.title}
                   checked={settings[item.key]}
                   onCheckedChange={(checked) => void handleSettingChange(item.key, checked)}
-                  className="shrink-0 data-[state=checked]:bg-primary"
+                  className="shrink-0"
                 />
               </div>
-              <div className="pl-6">
+              <div className="pl-[26px]">
                 {item.description && (
                   <p className="text-sm leading-5 text-muted-foreground">{item.description}</p>
                 )}
@@ -448,14 +448,14 @@ export function RecommendationFilterSettings() {
                 void addKeyword();
               }
             }}
-            className="h-10 min-w-0 flex-1 rounded-md border-border/70 bg-background"
+            className="h-10 min-w-0 flex-1 settings-control"
             placeholder="Add keyword"
           />
           <Button
             type="button"
             variant="outline"
             onClick={() => void addKeyword()}
-            className="h-10 min-w-[5rem] shrink-0 rounded-md px-4 text-sm"
+            className="h-10 min-w-[5rem] shrink-0 rounded-full px-4 text-sm"
           >
             Add
           </Button>
@@ -466,7 +466,7 @@ export function RecommendationFilterSettings() {
               key={keyword}
               type="button"
               onClick={() => void removeKeyword(keyword)}
-              className="rounded-md border border-border/70 px-2.5 py-1 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-muted"
+              className="rounded-full border border-border/70 px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-foreground/30 hover:bg-muted"
             >
               {keyword} ×
             </button>
@@ -497,7 +497,7 @@ export function RecommendationFilterSettings() {
             size="sm"
             onClick={() => void handleExtractSubscriptions()}
             disabled={isExtracting}
-            className="shrink-0"
+            className="shrink-0 rounded-full"
           >
             {isExtracting ? <RefreshCw className="animate-spin" /> : <ExternalLink />}
             {isExtracting ? "Importing…" : "Import"}
@@ -508,7 +508,7 @@ export function RecommendationFilterSettings() {
             {previewChannels.map((channel, index) => (
               <div
                 key={channel.channelId || channel.channelPath || `${channel.name}-${index}`}
-                className="inline-flex items-center gap-1 rounded-md border border-border/70 px-2.5 py-1 text-xs text-muted-foreground"
+                className="inline-flex items-center gap-1 rounded-full border border-border/70 px-3 py-1 text-xs text-muted-foreground"
               >
                 {channel.isMember && <Lock aria-label="Membership" className="h-3 w-3" />}
                 {channel.name || channel.handle || channel.channelPath}
@@ -530,7 +530,7 @@ export function RecommendationFilterSettings() {
             type="button"
             variant="ghost"
             onClick={() => void handleClearHistory()}
-            className="h-8 rounded-md px-2 text-xs text-muted-foreground hover:text-foreground"
+            className="h-8 rounded-full px-3 text-xs text-muted-foreground hover:text-foreground"
           >
             Clear
           </Button>

@@ -3,10 +3,8 @@
  */
 
 import { CaptionControls } from "@ui/components/CaptionControls";
-import { SummaryPanel } from "@ui/components/SummaryPanel";
 import { TranscriptPanel } from "@ui/components/TranscriptPanel";
 import { VideoChat } from "@ui/components/VideoChat";
-import { VideoInfo } from "@ui/components/VideoInfo";
 import { useToast } from "@ui/hooks/use-toast";
 import { useVideoProcessing, type VideoProcessingOptions } from "@ui/hooks/use-video-processing";
 import { currentVideoUrlFromMessage, fetchCurrentVideoState } from "@ui/lib/current-video";
@@ -45,13 +43,20 @@ interface VideoSyncRequest {
 
 type CurrentVideoLoadResult = "started" | "superseded" | "unavailable";
 
+// Line widths per paragraph; the short last lines make the placeholder read as paragraphs of speech.
+const TRANSCRIPT_SKELETON_PARAGRAPHS = [
+  ["100%", "94%", "97%", "58%"],
+  ["96%", "100%", "71%"],
+  ["98%", "92%", "100%", "64%"],
+];
+
 const RECOMMENDATION_FILTER_STORAGE_KEYS = new Set(
   FEED_HIDE_FILTER_KEYS.map((key) => FEED_FILTER_STORAGE_KEYS[key]),
 );
 
 const Index = () => {
-  const resultsRef = useRef<HTMLDivElement | null>(null);
-  const [isTranscriptOpen, setIsTranscriptOpen] = useState(false);
+  const [view, setView] = useState<"Transcript" | "Chat">("Transcript");
+  const [transcriptToolbar, setTranscriptToolbar] = useState<HTMLDivElement | null>(null);
   const [isCaptionTrackLoading, setIsCaptionTrackLoading] = useState(false);
   const summaryStartRef = useRef(false);
   const currentUrlVideoIdRef = useRef<string | null>(null);
@@ -65,10 +70,8 @@ const Index = () => {
   const [isRefreshingVideo, setIsRefreshingVideo] = useState(false);
   const [isResolvingVideo, setIsResolvingVideo] = useState(true);
   const [hasActiveVideo, setHasActiveVideo] = useState(false);
-  const [chatBusy, setChatBusy] = useState(false);
   const [isExampleMode, setIsExampleMode] = useState(false);
   const [lastProcessedUrl, setLastProcessedUrl] = useState<string>("");
-  const [lastOptions, setLastOptions] = useState<VideoProcessingOptions>();
   const [showSubtitles, setShowSubtitles] = useState<boolean>(DEFAULTS.SHOW_SUBTITLES);
   const [recommendationFiltersEnabled, setRecommendationFiltersEnabled] = useState(false);
   const { toast } = useToast();
@@ -106,7 +109,6 @@ const Index = () => {
         setHasActiveVideo(false);
         setInitialUrl("");
         setLastProcessedUrl("");
-        setLastOptions(undefined);
         setIsExampleMode(false);
         setIsRefreshingVideo(false);
         setIsResolvingVideo(false);
@@ -262,8 +264,7 @@ const Index = () => {
         }
         setLastProcessedUrl(initialUrl);
         if (videoChanged) {
-          setLastOptions(undefined);
-          setIsTranscriptOpen(false);
+          setView("Transcript");
           setIsCaptionTrackLoading(false);
           updateState(EMPTY_VIDEO_STATE);
         } else if (isManualRefresh) {
@@ -351,8 +352,10 @@ const Index = () => {
           ...(summaryResult ? { summaryResult } : {}),
           ...(scrapedVideoInfo ? { scrapedVideoInfo } : {}),
           ...(typeof scrapedTranscript === "string" ? { scrapedTranscript } : {}),
-          captionState,
-          captionSegments: captionSegments ?? [],
+          // A summary-only cache entry has no caption data to replace the live track.
+          ...(captionState || captionSegments?.length
+            ? { captionState, captionSegments: captionSegments ?? [] }
+            : {}),
         });
       },
       addStorageListener: (listener) => chrome.storage.onChanged.addListener(listener),
@@ -363,7 +366,8 @@ const Index = () => {
     });
   }, [initialUrl, isExampleMode, isLoading, lastProcessedUrl, updateState]);
 
-  const handleToggleSubtitles = async (nextState: boolean) => {
+  const handleToggleSubtitles = async () => {
+    const nextState = !showSubtitles;
     setShowSubtitles(nextState);
 
     try {
@@ -419,12 +423,7 @@ const Index = () => {
       error: null,
     });
 
-    requestAnimationFrame(() => {
-      resultsRef.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "start",
-      });
-    });
+    setView("Chat");
   }, [updateState]);
 
   useEffect(() => {
@@ -478,7 +477,7 @@ const Index = () => {
   };
 
   const handleVideoSubmit = async (url: string, options?: VideoProcessingOptions) => {
-    if (summaryStartRef.current || chatBusy || isLoading) return;
+    if (summaryStartRef.current || isLoading) return;
     summaryStartRef.current = true;
     const lookup = activeTabLookupRef.current;
     try {
@@ -490,17 +489,14 @@ const Index = () => {
 
       setLastProcessedUrl(videoUrl);
 
-      // Include current transcript if available to avoid re-fetching
       const currentTranscript =
         extractVideoId(videoUrl) === currentUrlVideoIdRef.current
-          ? summaryResult?.transcript || scrapedTranscript
+          ? scrapedTranscript || summaryResult?.transcript
           : undefined;
       const processingOptions = {
         ...options,
         transcript: options?.transcript || currentTranscript || undefined,
       };
-
-      setLastOptions(processingOptions);
 
       const result = await processVideo(videoUrl, processingOptions);
       if (lookup !== activeTabLookupRef.current) return;
@@ -547,7 +543,14 @@ const Index = () => {
     const videoId = currentUrlVideoIdRef.current;
     if (!videoId || !captionState || isCaptionTrackLoading || captionState.status === "refining")
       return;
-    updateState({ captionState: { ...captionState, status: "refining", error: undefined } });
+    updateState({
+      captionState: {
+        ...captionState,
+        status: "refining",
+        translatedInto: rewriteLanguage ?? undefined,
+        error: undefined,
+      },
+    });
     try {
       await triggerCaptionGeneration(initialUrl || lastProcessedUrl, {
         forceRegenerate: true,
@@ -567,14 +570,6 @@ const Index = () => {
       }
       throw error;
     }
-  };
-
-  const handleRegenerate = async () => {
-    if (!lastProcessedUrl) return;
-    await handleVideoSubmit(lastProcessedUrl, {
-      ...lastOptions,
-      forceRegenerate: true,
-    });
   };
 
   const handleRefreshCurrentVideo = async () => {
@@ -601,104 +596,125 @@ const Index = () => {
   const cachedVideoInfo = isVideoInfoForVideo(scrapedVideoInfo, activeVideoId)
     ? scrapedVideoInfo
     : null;
-  const videoInfo = cachedVideoInfo || summaryVideoInfo;
+  const videoInfo = isExampleMode ? exampleData.videoInfo : cachedVideoInfo || summaryVideoInfo;
   const translationPending = captionState?.translationRequired && captionState.status !== "refined";
   const transcript = translationPending ? null : scrapedTranscript || summaryResult?.transcript;
 
   const isTrackLoading = isCaptionTrackLoading || isResolvingVideo || isLoading;
-  const canRunSummary = hasActiveVideo && !isResolvingVideo && !chatBusy && !isLoading;
+  const videoId = (isExampleMode ? extractVideoId(exampleData.videoInfo.url) : activeVideoId) || "";
+
+  const chatOpen = !!videoId && view === "Chat";
+  const captionControls =
+    videoId && captionState?.tracks.length ? (
+      <CaptionControls
+        key={videoId}
+        captionState={captionState}
+        isTrackLoading={isTrackLoading}
+        hasTranscript={Boolean(transcript)}
+        onTrackChange={handleCaptionTrackChange}
+        onRewrite={handleCaptionSubmit}
+      />
+    ) : null;
 
   return (
     <div className="video-workspace flex h-dvh flex-col overflow-hidden bg-background">
+      <WorkspaceHeader
+        video={videoInfo}
+        loading={isResolvingVideo}
+        showCaptions={showSubtitles}
+        onToggleCaptions={handleToggleSubtitles}
+        recommendationFiltersEnabled={recommendationFiltersEnabled}
+        onToggleRecommendationFilters={() => void handleToggleRecommendationFilters()}
+        isRefreshingVideo={isRefreshingVideo}
+        onRefreshVideo={() => void handleRefreshCurrentVideo()}
+      />
+      {videoId && (
+        <nav aria-label="Video tools" className="workspace-bar sidepanel-container shrink-0">
+          <div className="workspace-tabs">
+            {(["Transcript", "Chat"] as const).map((name) => (
+              <button
+                type="button"
+                key={name}
+                aria-pressed={view === name}
+                className="workspace-tab"
+                onClick={() => setView(name)}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          {!chatOpen && (
+            <div className="workspace-tools">
+              {/* TranscriptPanel renders Search and Copy here, so its search state stays its own. */}
+              <div ref={setTranscriptToolbar} className="contents" />
+              {captionControls}
+            </div>
+          )}
+        </nav>
+      )}
+      <main
+        aria-label="Transcript"
+        hidden={chatOpen}
+        className="sidepanel-container min-h-0 flex-1 overflow-y-auto"
+      >
+        {transcript ? (
+          <TranscriptPanel
+            key={videoId}
+            transcript={transcript}
+            metadata={videoInfo}
+            toolbar={transcriptToolbar}
+            selectedTrackId={captionState?.selectedTrackId}
+            segments={captionSegments}
+            videoId={activeVideoId}
+            isCaptionTrackLoading={isTrackLoading}
+            isOpen={!chatOpen}
+          />
+        ) : isResolvingVideo ? (
+          <div
+            role="status"
+            aria-label="Loading transcript"
+            className="space-y-7 py-5 motion-safe:animate-pulse"
+          >
+            {TRANSCRIPT_SKELETON_PARAGRAPHS.map((widths, index) => (
+              <div key={index} className="grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-3">
+                <div className="mt-1 h-3 w-8 rounded-full bg-muted" />
+                <div className="space-y-3.5">
+                  {widths.map((width, line) => (
+                    <div key={line} className="h-3.5 rounded-full bg-muted" style={{ width }} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p
+            role="status"
+            className="mx-auto max-w-xs py-10 text-center text-sm leading-relaxed text-muted-foreground"
+          >
+            {!videoId
+              ? "Open a YouTube video to read its transcript or ask a question."
+              : translationPending
+                ? "Use Translate above to create English captions, or choose another track."
+                : "No transcript is available for this video."}
+          </p>
+        )}
+      </main>
       <VideoChat
-        key={isExampleMode ? "example" : activeVideoId || "empty"}
-        videoId={isExampleMode ? "MiUHjLxm3V0" : activeVideoId || ""}
+        key={isExampleMode ? "example" : videoId}
+        videoId={videoId}
         transcript={transcript || ""}
-        disabled={isLoading}
+        isOpen={chatOpen}
+        onOpen={() => setView("Chat")}
         videoReady={hasActiveVideo && !isResolvingVideo}
         contextLoading={isResolvingVideo}
-        onBusyChange={setChatBusy}
         preview={isExampleMode}
-        header={(startNewChat) => (
-          <WorkspaceHeader
-            recommendationFiltersEnabled={recommendationFiltersEnabled}
-            onToggleRecommendationFilters={() => void handleToggleRecommendationFilters()}
-            onNewChat={startNewChat}
-            isRefreshingVideo={isRefreshingVideo}
-            onRefreshVideo={() => void handleRefreshCurrentVideo()}
-          />
-        )}
-      >
-        <div ref={resultsRef}>
-          <div className="space-y-4">
-            {!activeVideoId && !isExampleMode && (
-              <div className="py-10 text-center">
-                <h1 className="text-2xl font-semibold tracking-tight">Understand this video</h1>
-                <p className="mt-3 text-sm text-muted-foreground">
-                  Open a YouTube video, get a summary, or ask a question.
-                </p>
-              </div>
-            )}
-            {!isExampleMode && videoInfo && (
-              <VideoInfo
-                url={videoInfo.url}
-                title={videoInfo.title}
-                thumbnail={videoInfo.thumbnail}
-                author={videoInfo.author}
-                duration={videoInfo.duration}
-                uploadDate={videoInfo.uploadDate}
-                viewCount={videoInfo.viewCount}
-                likeCount={videoInfo.likeCount}
-              />
-            )}
-
-            {!!captionState?.tracks.length && (
-              <CaptionControls
-                key={`captions-${activeVideoId}`}
-                captionState={captionState}
-                isTrackLoading={isTrackLoading}
-                hasTranscript={Boolean(transcript)}
-                showOnVideo={showSubtitles}
-                onShowOnVideoChange={(show) => void handleToggleSubtitles(show)}
-                onTrackChange={handleCaptionTrackChange}
-                onRewrite={handleCaptionSubmit}
-              />
-            )}
-
-            {transcript ? (
-              <TranscriptPanel
-                key={activeVideoId || "example"}
-                transcript={transcript}
-                metadata={videoInfo}
-                selectedTrackId={captionState?.selectedTrackId}
-                segments={translationPending ? [] : captionSegments}
-                videoId={isExampleMode ? null : activeVideoId}
-                isCaptionTrackLoading={isTrackLoading}
-                isOpen={isTranscriptOpen}
-                onOpenChange={setIsTranscriptOpen}
-              />
-            ) : null}
-
-            {(activeVideoId || isExampleMode) && (
-              <SummaryPanel
-                summary={summaryResult?.summary}
-                videoInfo={summaryResult?.videoInfo}
-                isGenerating={isLoading}
-                canRun={canRunSummary}
-                onGenerate={(summaryModel, targetLanguage) =>
-                  void handleVideoSubmit(initialUrl || lastProcessedUrl, {
-                    summaryModel,
-                    targetLanguage,
-                  })
-                }
-                onRegenerate={isExampleMode ? undefined : () => void handleRegenerate()}
-                error={error}
-                onLoadExample={loadExample}
-              />
-            )}
-          </div>
-        </div>
-      </VideoChat>
+        summary={summaryResult?.summary}
+        videoInfo={videoInfo}
+        isGenerating={isLoading}
+        summaryError={error}
+        onGenerate={(options) => void handleVideoSubmit(initialUrl || lastProcessedUrl, options)}
+        onLoadExample={loadExample}
+      />
     </div>
   );
 };
