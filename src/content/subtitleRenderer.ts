@@ -337,9 +337,19 @@ class SubtitleController {
 let activeController: SubtitleController | null = null;
 let subtitleView: SubtitleView | null = null;
 
+export function isNewVideoPlayer(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLVideoElement &&
+    target !== videoPlayer &&
+    target.matches(YOUTUBE.SELECTORS.VIDEO_PLAYER)
+  );
+}
+
 /** Caches the player and its container in module state, which every later rendering call depends on. */
 export function findVideoElements(): boolean {
-  videoPlayer = document.querySelector(YOUTUBE.SELECTORS.VIDEO_PLAYER);
+  const player = document.querySelector<HTMLVideoElement>(YOUTUBE.SELECTORS.VIDEO_PLAYER);
+  if (player !== videoPlayer) clearRenderer();
+  videoPlayer = player;
   if (!videoPlayer) return false;
 
   videoContainer =
@@ -386,7 +396,7 @@ export function startSubtitleDisplay(currentSubtitles: SubtitleSegment[], videoI
   activeController.start();
 }
 
-export function stopSubtitleDisplay(): void {
+function stopSubtitleDisplay(): void {
   activeController?.stop();
   activeController = null;
   activeVideoId = null;
@@ -395,7 +405,6 @@ export function stopSubtitleDisplay(): void {
 export function clearRenderer(): void {
   stopSubtitleDisplay();
   subtitleView?.hide();
-  activeVideoId = null;
 }
 
 function normalizeSubtitleText(text: string): string {

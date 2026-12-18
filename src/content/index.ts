@@ -14,10 +14,10 @@ import { VIDEO_HISTORY_CHANGE_EVENT } from "@/core/videoPlayback";
 
 import {
   AUTO_GENERATION_STORAGE_KEYS,
+  canAutoGenerate,
   clearAutoGenTrigger,
   isExtensionContextValid,
   scheduleAutoGen,
-  validateAutoGen,
 } from "./autoGeneration";
 import { type ContentScriptState, triggerCaptionRefinement } from "./contentHelpers";
 import { setupMessageListener } from "./messageHandler";
@@ -27,6 +27,7 @@ import {
   clearRenderer,
   createSubtitleElements,
   findVideoElements,
+  isNewVideoPlayer,
   startSubtitleDisplay,
 } from "./subtitleRenderer";
 import { isCurrentVideo, scrapeVideoCaptions, validateLoadContext } from "./videoHelpers";
@@ -95,12 +96,11 @@ class ContentManager {
   private urlCheckTimeout: number | null = null;
 
   constructor() {
-    this.checkAndTriggerAutoGeneration = this.checkAndTriggerAutoGeneration.bind(this);
     this.handlePotentialUrlChange = this.handlePotentialUrlChange.bind(this);
     this.scheduleUrlCheck = this.scheduleUrlCheck.bind(this);
   }
 
-  public initialize(attempts = 0): void {
+  public initialize(): void {
     if (!this.isUrlMonitoringStarted) {
       this.monitorUrlChanges();
       this.isUrlMonitoringStarted = true;
@@ -108,19 +108,22 @@ class ContentManager {
 
     if (!window.location.href.includes("youtube.com/watch")) return;
 
-    if (!findVideoElements()) {
-      if (attempts < TIMING.MAX_INIT_ATTEMPTS) {
-        setTimeout(() => this.initialize(attempts + 1), TIMING.INIT_RETRY_DELAY_MS);
-      }
-      return;
-    }
+    if (!findVideoElements()) return;
 
     createSubtitleElements();
-    this.loadStoredSubtitles();
+    this.loadStoredSubtitles("open");
   }
 
   private monitorUrlChanges(): void {
     installHistoryChangeMonitoring();
+    // YouTube can mount or replace the player after navigation finishes without changing the URL.
+    document.addEventListener(
+      "loadedmetadata",
+      (event) => {
+        if (isExtensionContextValid() && isNewVideoPlayer(event.target)) this.initialize();
+      },
+      true,
+    );
     document.addEventListener("yt-navigate-finish", this.scheduleUrlCheck);
     document.addEventListener("yt-page-data-updated", this.scheduleUrlCheck);
     window.addEventListener("popstate", this.scheduleUrlCheck);
@@ -169,7 +172,7 @@ class ContentManager {
   }
 
   /** Loads original captions when needed, with AI refinement only when auto-generation is eligible. */
-  private loadStoredSubtitles(): void {
+  public loadStoredSubtitles(source: "open" | "toggle"): void {
     if (!isExtensionContextValid()) return;
 
     const validation = validateLoadContext();
@@ -208,17 +211,12 @@ class ContentManager {
         this.state.currentSubtitles = result[videoId] as SubtitleSegment[];
         if (this.state.showSubtitlesEnabled)
           startSubtitleDisplay(this.state.currentSubtitles, videoId);
-      } else {
-        void this.checkAndTriggerAutoGeneration(videoId, result, true, true).then((scheduled) => {
-          if (
-            !scheduled &&
-            this.state.showSubtitlesEnabled &&
-            isCurrentVideo(videoId) &&
-            this.state.currentVideoId === videoId
-          ) {
-            void scrapeVideoCaptions(videoId);
-          }
-        });
+      } else if (this.state.showSubtitlesEnabled) {
+        if (canAutoGenerate(videoId, result)) {
+          scheduleAutoGen(videoId, () => this.triggerAutoGeneration(videoId), source === "open");
+        } else {
+          void scrapeVideoCaptions(videoId);
+        }
       }
     });
   }
@@ -230,40 +228,12 @@ class ContentManager {
     clearRenderer();
   }
 
-  /** Schedules auto-generation when validateAutoGen allows it, and reports whether it did. */
-  public async checkAndTriggerAutoGeneration(
-    videoId: string,
-    storageResult: Record<string, unknown>,
-    checkCaptionsEnabled = true,
-    withDelay = false,
-  ): Promise<boolean> {
-    const validation = validateAutoGen(
-      videoId,
-      storageResult,
-      this.state.showSubtitlesEnabled,
-      checkCaptionsEnabled,
-    );
-
-    if (!validation.isValid) return false;
-
-    scheduleAutoGen(
-      videoId,
-      () => this.triggerAutoGeneration(videoId, storageResult),
-      checkCaptionsEnabled,
-      withDelay,
-    );
-    return true;
-  }
-
-  private async triggerAutoGeneration(
-    videoId: string,
-    storageResult: Record<string, unknown>,
-  ): Promise<void> {
+  private async triggerAutoGeneration(videoId: string): Promise<void> {
     this.clearSubtitles();
     this.state.currentVideoId = videoId;
 
     if (await scrapeVideoCaptions(videoId)) {
-      if (storageResult[STORAGE_KEYS.SHOW_SUBTITLES] !== false) {
+      if (this.state.showSubtitlesEnabled && isCurrentVideo(videoId)) {
         const refinerModel = (await loadConfig()).refinerModel;
         const requestId = createRequestId("caption");
         this.state.currentCaptionRequestId = requestId;
@@ -284,7 +254,7 @@ class ContentManager {
   };
 
   // Listeners register once per page; initialize() reruns on every navigation.
-  setupMessageListener(manager.state, manager.checkAndTriggerAutoGeneration);
+  setupMessageListener(manager.state, () => manager.loadStoredSubtitles("toggle"));
   setupVideoPlayback();
 
   if (document.readyState === "loading") {

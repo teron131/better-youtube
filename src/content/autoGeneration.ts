@@ -21,14 +21,6 @@ export const AUTO_GENERATION_STORAGE_KEYS = [
   STORAGE_KEYS.GEMINI_API_KEY,
 ] as const;
 
-function isAutoGenTriggered(videoId: string): boolean {
-  return autoGenTriggered.has(videoId);
-}
-
-function markAutoGenTriggered(videoId: string): void {
-  autoGenTriggered.add(videoId);
-}
-
 /** Also cancels the video's pending wait for the tab to become visible. */
 export function clearAutoGenTrigger(videoId: string): void {
   autoGenTriggered.delete(videoId);
@@ -40,40 +32,25 @@ interface StorageResult {
   [key: string]: unknown;
 }
 
-interface ValidationResult {
-  isValid: boolean;
-  reason?: string;
-}
-
-export function validateAutoGen(
-  videoId: string,
-  storageResult: StorageResult,
-  showSubtitlesEnabled: boolean,
-  checkCaptionsEnabled: boolean,
-): ValidationResult {
+export function canAutoGenerate(videoId: string, storageResult: StorageResult): boolean {
   if (storageResult[STORAGE_KEYS.AUTO_GENERATE] !== true) {
     console.log("Auto-gen skipped: setting disabled");
-    return { isValid: false, reason: "setting disabled" };
-  }
-
-  if (checkCaptionsEnabled && !showSubtitlesEnabled) {
-    console.log("Auto-gen skipped: captions disabled");
-    return { isValid: false, reason: "captions disabled" };
+    return false;
   }
 
   const hasLlmKey = !!String(storageResult[STORAGE_KEYS.LLM_API_KEY] || "").trim();
   const hasGeminiKey = !!String(storageResult[STORAGE_KEYS.GEMINI_API_KEY] || "").trim();
   if (!hasLlmKey && !hasGeminiKey) {
     console.log("Auto-gen skipped: missing summarizer API key");
-    return { isValid: false, reason: "missing api key" };
+    return false;
   }
 
-  if (isAutoGenTriggered(videoId)) {
+  if (autoGenTriggered.has(videoId)) {
     console.log("Auto-gen skipped: already triggered for video", videoId);
-    return { isValid: false, reason: "already triggered" };
+    return false;
   }
 
-  return { isValid: true };
+  return true;
 }
 
 function isVideoIdSame(originalVideoId: string): boolean {
@@ -105,16 +82,10 @@ function areCaptionsEnabled(videoId: string): Promise<boolean> {
 async function executeAutoGen(
   videoId: string,
   triggerFn: () => void | Promise<void>,
-  checkCaptionsEnabled: boolean,
 ): Promise<void> {
   if (!isVideoIdSame(videoId)) return;
 
-  if (checkCaptionsEnabled) {
-    const captionsEnabled = await areCaptionsEnabled(videoId);
-    if (!captionsEnabled) return;
-    // Re-verify video ID after async operation
-    if (!isVideoIdSame(videoId)) return;
-  }
+  if (!(await areCaptionsEnabled(videoId)) || !isVideoIdSame(videoId)) return;
 
   try {
     await triggerFn();
@@ -160,24 +131,19 @@ function waitForVisibleTab(videoId: string, triggerFn: () => void): void {
   document.addEventListener("visibilitychange", handleVisibilityChange);
 }
 
-function triggerWhenReady(
-  videoId: string,
-  triggerFn: () => void | Promise<void>,
-  checkCaptionsEnabled: boolean,
-): void {
+function triggerWhenReady(videoId: string, triggerFn: () => void | Promise<void>): void {
   waitForVisibleTab(videoId, () => {
-    void executeAutoGen(videoId, triggerFn, checkCaptionsEnabled);
+    void executeAutoGen(videoId, triggerFn);
   });
 }
 
-/** Marks the video as triggered before any wait, so validateAutoGen refuses repeats during the delay and while the tab is hidden. */
+/** Reserve the video before waiting so a second load cannot schedule another run. */
 export function scheduleAutoGen(
   videoId: string,
   triggerFn: () => void | Promise<void>,
-  checkCaptionsEnabled: boolean,
   withDelay: boolean,
 ): void {
-  markAutoGenTriggered(videoId);
+  autoGenTriggered.add(videoId);
 
   const triggerMode = withDelay ? "waiting for page to load..." : "triggering immediately...";
   console.log("Auto-gen enabled,", triggerMode, "videoId:", videoId);
@@ -190,9 +156,9 @@ export function scheduleAutoGen(
         return;
       }
       console.log("Auto-gen delay elapsed; waiting for visible tab:", videoId);
-      triggerWhenReady(videoId, triggerFn, checkCaptionsEnabled);
+      triggerWhenReady(videoId, triggerFn);
     }, TIMING.AUTO_GENERATION_DELAY_MS);
   } else {
-    triggerWhenReady(videoId, triggerFn, checkCaptionsEnabled);
+    triggerWhenReady(videoId, triggerFn);
   }
 }

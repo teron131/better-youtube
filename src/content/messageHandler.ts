@@ -8,25 +8,12 @@ import type { RequestId } from "@/core/requestId";
 import { setStorageValue, type SubtitleSegment } from "@/core/storage";
 import { extractVideoId } from "@/core/utils/url";
 
-import { AUTO_GENERATION_STORAGE_KEYS, clearAutoGenTrigger } from "./autoGeneration";
+import { clearAutoGenTrigger } from "./autoGeneration";
 import type { ContentScriptState } from "./contentHelpers";
-import {
-  applyCaptionFontSize,
-  clearRenderer,
-  startSubtitleDisplay,
-  stopSubtitleDisplay,
-} from "./subtitleRenderer";
+import { applyCaptionFontSize, clearRenderer, startSubtitleDisplay } from "./subtitleRenderer";
 import { isCurrentVideo } from "./videoHelpers";
 
-export function setupMessageListener(
-  state: ContentScriptState,
-  checkAndTriggerAutoGeneration: (
-    videoId: string,
-    storageResult: any,
-    checkCaptionsEnabled: boolean,
-    withDelay: boolean,
-  ) => Promise<boolean>,
-): void {
+export function setupMessageListener(state: ContentScriptState, loadCaptions: () => void): void {
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     switch (message.action) {
       case MESSAGE_ACTIONS.GET_VIDEO_TITLE:
@@ -36,7 +23,7 @@ export function setupMessageListener(
         handleSubtitlesGenerated(message, state, sendResponse);
         break;
       case MESSAGE_ACTIONS.TOGGLE_SUBTITLES:
-        handleToggleSubtitles(message, state, checkAndTriggerAutoGeneration, sendResponse);
+        handleToggleSubtitles(message, state, loadCaptions, sendResponse);
         break;
       case MESSAGE_ACTIONS.UPDATE_CAPTION_FONT_SIZE:
         handleUpdateCaptionFontSize(message, sendResponse);
@@ -163,12 +150,7 @@ function mergeSubtitleSegments(
 function handleToggleSubtitles(
   message: any,
   state: ContentScriptState,
-  checkAndTriggerAutoGeneration: (
-    videoId: string,
-    storageResult: any,
-    checkCaptionsEnabled: boolean,
-    withDelay: boolean,
-  ) => Promise<boolean>,
+  loadCaptions: () => void,
   sendResponse: (response: any) => void,
 ): void {
   const nextState = message.showSubtitles !== false;
@@ -182,42 +164,14 @@ function handleToggleSubtitles(
   if (state.showSubtitlesEnabled && state.currentSubtitles.length > 0) {
     startDisplayIfReady(state);
   } else {
-    stopSubtitleDisplay();
     clearRenderer();
   }
 
   if (state.showSubtitlesEnabled && !wasEnabled && state.currentSubtitles.length === 0) {
-    triggerAutoGenOnToggle(state, checkAndTriggerAutoGeneration);
+    loadCaptions();
   }
 
   sendResponse({ status: "success" });
-}
-
-function triggerAutoGenOnToggle(
-  state: ContentScriptState,
-  checkAndTriggerAutoGeneration: (
-    videoId: string,
-    storageResult: any,
-    checkCaptionsEnabled: boolean,
-    withDelay: boolean,
-  ) => Promise<boolean>,
-): void {
-  const videoId = extractVideoId(window.location.href);
-  if (!videoId) return;
-
-  const keysToFetch = [videoId, ...AUTO_GENERATION_STORAGE_KEYS];
-  chrome.storage.local.get(keysToFetch, (result) => {
-    if (!isCurrentVideo(videoId)) {
-      return;
-    }
-
-    if (result[videoId] && result[videoId].length > 0) {
-      state.currentSubtitles = result[videoId];
-      startDisplayIfReady(state, videoId);
-    } else {
-      checkAndTriggerAutoGeneration(videoId, result, false, false);
-    }
-  });
 }
 
 function handleUpdateCaptionFontSize(message: any, sendResponse: (response: any) => void): void {
